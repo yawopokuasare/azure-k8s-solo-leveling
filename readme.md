@@ -1,6 +1,6 @@
 DAY 1 - Monday 7th December, 2026.
 
-MY FICTIONAL MINING OPERATOR NAMED OPOKU ASARE GROUP.
+MY FICTIONAL MINING COMPANY NAMED OPOKU ASARE GROUP.
 
 Opoku Asare Group is a conglomerate that extracts and refines mineral resources in the earth such as gold, diamond, copper, bauxite etc just to name a few.
 
@@ -190,7 +190,7 @@ How it works:
 2. Users register authentication methods
    For example, Microsoft Authenticator, phone or another permitted verification method.
    
-3. Rachel forgets her password
+3. Sarah forgets her password
    She visits the password-reset portal.
 
 4. Entra verifies Sarah's identity
@@ -211,7 +211,7 @@ Depending on the administrator's configuration and licensing:
 E: Guests: bringing outsiders into your organization
 This is where external users can be introduced into the organization.
 
-Suppose Opoku Asare Group hires an cybersecurity consultant.
+Suppose Opoku Asare Group hires a cybersecurity consultant.
 
 The consultant needs access to:
 - A specific SharePoint folder.
@@ -220,7 +220,7 @@ The consultant needs access to:
 
 The consultant is not an employee, so the best thing to do is to invite them in as a Guest User.
 
-Putting everything together: the CloudForge scenario
+Putting everything together: the Opoku Asare scenario
 Let's see how these five concepts work together in an actual organization.
 
 
@@ -335,7 +335,7 @@ CMMS	            Manage maintenance activities
 Edge dashboards	Monitor equipment telemetry
 
 
-Headquartersh Admininstrator:
+Headquarters Admininstrator:
 An HQ Admin is an administrator working from the organization's central office.
 
 In this case, the highlight will be an HQ IT/Cloud Administrator.
@@ -407,4 +407,834 @@ Appropriate permissions assigned to each group.
 DAY 3 - Wednesday 9th December, 2026.
 
 Azure Governance and Access Control.
+Governance in Azure is the set of rules, tools and processes you use to keep you rcloud environment controlled, secure, compliant and cost-effective as it grows.
 
+Azure provides several mechanisms to ensure this.
+1. Azure RBAC (Role-Based Access Control).
+2. Custom Roles.
+3. Scopes.
+4. Azure POlicy.
+5. Resource Locks.
+6. Tags.
+
+AZURE RBAC: detemines who can perform what actions on Azure resources.
+The three ingredients of RBAC:
+
+Every Azure role assignment has three fundamental components:
+1. Security Principal: WHO?
+The identity receiving permission.
+Examples: User, Entra security group, service principal or managed identity.
+
+2. Role Definition: WHAT?
+The collection of permissions being granted.
+Examples: Reader, Contributor, Virtual Machine Contributor.
+
+3. Scope: WHERE?
+The Azure resources to which the permissions apply.
+Examples: Subscription, resource group, individual storage account.
+
+Principal + Role + Scope = Role Assignment
+
+Example.
+Opoku Asare Group has an Entra group called Site-Engineers-Tarkwa.
+
+We assign it the Azure Reader role on the Tarkwa resource group.
+
+What have we achieved?
+- WHO: Site-Engineers-Tarkwa.
+- WHAT: Read Azure resource information.
+- WHERE: Tarkwa resource group and its applicable child resources.
+
+They can inspect the resources but cannot modify them through that Reader permission.
+
+This is the foundation of least privilege.
+
+Built-in Azure roles: Microsoft provides predefined roles. You don't have to create everything yourself.
+
+Here are some important ones:
+Role	                           What it allows
+Owner	                           Manage resources and grant access
+Contributor	                     Manage resources, but cannot grant Azure RBAC access
+Reader	                        View resources without modifying them
+User Access Administrator	      Manage access to Azure resources
+Virtual Machine Contributor	   Manage virtual machines, but not grant access
+Storage Blob Data Reader	      Read blob data
+
+One important distinction:
+Contributor is not Owner.
+A Contributor can create, update and delete resources within their assigned scope, but cannot grant other people access through Azure RBAC.
+
+An Owner can do both.
+
+Also, Reader and Storage Blob Data Reader are different. The former reads Azure resource configuration; the latter reads the actual data inside Blob Storage.
+
+This is the distinction between the management plane and the data plane.
+
+
+SCOPES: controlling where permissions apply.
+
+Azure has four major RBAC scope levels:
+
+Management Group - Highest organizational scope
+Subscription - Contains resource groups
+Resource Group - Contains related Azure resources
+Individual Resource - A specific VM, storage account, etc.
+
+In Opoku Asare Group's organizational structure:
+
+- Management Group: Opoku Asare Group.
+- Subscription: Opoku Asare Group - Acquisitions.
+- Resource Group: Tarkwa Site's telemetry infrastructure.
+- Resource: a specific storage account like a Blob.
+
+The important principle:
+Permissions assigned at a parent scope flow down to its child scopes.
+
+For example, if HQ Admins receive Reader access at the subscription level, that access extends to the resource groups and resources beneath it.
+
+But if we give Site Engineers Reader access only to the Tarkwa resource group, they don't automatically gain access to Obuasi.
+
+This is why Microsoft recommends using the smallest scope necessary.
+
+
+CUSTOM ROLES: these are the permissions granted to a user that are not the typical, default, built-in ones provided by Microsoft Azure.
+
+Imagine our Site Engineer needs to:
+- View virtual machines.
+- View monitoring information.
+- Restart an assigned site's VM.
+- NOT create or delete virtual machines.
+- NOT modify networking infrastructure.
+
+The built-in Reader role is too restrictive because it cannot restart VMs.
+Virtual Machine Contributor might grant more permissions than necessary.
+
+We need something in between.
+
+That's where a custom role comes in.
+
+A custom Azure role definition can contain:
+
+Property	           Purpose
+
+Actions	           Allowed management-plane operations
+NotActions	        Exclusions from Actions
+DataActions	        Allowed data-plane operations
+NotDataActions	     Exclusions from DataActions
+AssignableScopes	  Where the role can be assigned
+
+One important technical detail: NotActions is not a global deny list. It subtracts permissions from the role's Actions, but another role assignment could still grant those permissions.
+
+Example custom role:
+{
+  "Name": "Mining Site VM Operator",
+  "IsCustom": true,
+  "Description": "Limited VM operations",
+  "Actions": [
+    "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Compute/virtualMachines/start/action",
+    "Microsoft.Compute/virtualMachines/restart/action"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": [
+    "/subscriptions/SUBSCRIPTION_ID"
+  ]
+}
+
+
+This role allows the specified VM operations.
+
+Notice something: we haven't included VM deletion, creation or network modification permissions.
+
+Also, AssignableScopes determines where the role definition can be assigned. It doesn't automatically grant access. You still need to create a role assignment for the relevant identity.
+
+
+AZURE POLICY: Organizational rules
+
+Assuming Opoku Asare Group HQ establishes a rule:
+Every Azure resource deployed for the mining project must have an approved environment tag.
+
+A developer attempts to deploy a virtual machine without that tag.
+
+Then Azure must reject the deployment.
+
+Azure Policy specifies whether the VM satisfies our organization's deployment requirements.
+
+That's the difference.
+A. How Azure Policy works
+There are three important concepts:
+1. Policy Definition: The rule itself.
+2. Policy Assignment: Applying the rule to a particular scope.
+3. Policy Initiative: A collection of related policy definitions.
+
+Concept	Mining example
+Definition -	Every resource must have an environment tag
+Assignment - 	Apply this requirement to the mining subscription
+Initiative - 	Bundle tagging, location, encryption and resource-type requirements
+
+An initiative is also called a policy set definition.
+
+An initiative can be likened to a governance package containing multiple rules.
+
+B. Azure Policy effects: Policies can produce different outcomes.
+These are the important effects to understand:
+
+Effect	                  What happens
+
+Audit	                     Records non-compliance
+Deny	                     Blocks non-compliant deployments or updates
+Modify	                  Changes or adds resource properties
+Append	                  Adds properties to supported requests
+DeployIfNotExists	         Deploys supporting resources when conditions are met
+AuditIfNotExists	         Audits missing related resources
+Disabled	                  Disables the policy effect
+
+Example:
+HQ wants all storage accounts to use approved configurations.
+
+- Audit:                 Identify storage accounts that violate the standard.
+- Deny:                  Stop new non-compliant storage accounts from being deployed.
+- Modify:                Add or correct supported properties.
+- DeployIfNotExists:     Deploy a missing diagnostic setting through a remediation process.
+
+Important: Modify and DeployIfNotExists can require remediation configuration and appropriate managed identity permissions. They don't magically fix every existing resource.
+
+C. A practical mining scenario
+Assuming Opoku Asare Group has a policy:
+
+Only allow Azure resources in approved locations.
+Our company approves two regions for this project.
+A developer attempts to deploy a resource in an unapproved region.
+Azure Policy evaluates the request.
+Developer requests VM deployment
+
+Azure Policy evaluates location
+Approved
+
+Deployment can proceed, subject to other controls.
+Unapproved
+
+Deployment denied.
+
+
+The developer could have Contributor permissions and still be blocked by the policy.
+That's because authorization and compliance are two separate checks.
+Microsoft actually recommends starting with Audit before moving to enforcement effects like Deny, especially when introducing new governance rules.
+
+
+AZURE RESOURCE LOCKS: Protecting important resources.
+
+Enter Resource Locks.
+
+Azure offers two principal lock types:
+1. CanNotDelete (Delete protection)
+Users can still read and modify the resource, but cannot delete it while the lock remains in place.
+ReadOnly
+
+2. Modification protection
+Users can read the resource but cannot modify or delete it through the protected management operations.
+
+Example:
+
+Suppose Opoku Asare Group has a production storage account holding historical telemetry data.
+
+The company would not want someone accidentally deleting it.
+
+Therefore, a CanNotDelete lock is applied.
+
+Now an authorized Contributor cannot delete that resource while the lock remains.
+
+But they can still modify it.
+
+Suppose instead the company has a critical production configuration that must not be modified casually.
+
+A ReadOnly lock may be appropriate, provided we understand the operational consequences.
+
+Where can we apply locks?
+- Subscription
+- Resource Group
+- Individual Resource
+Locks applied at a parent scope are inherited by child resources.
+
+For example, a CanNotDelete lock on the production resource group protects the resources inside it against deletion through the management plane.
+
+Important technical distinction: Resource Locks are not a replacement for data protection.
+
+They primarily govern Azure Resource Manager control-plane operations. They don't automatically protect the actual contents of a storage account against data-plane deletion or modification.
+
+A ReadOnly lock can also interfere with operations that appear harmless, such as restarting a VM or listing storage account keys.
+
+
+AZURE TAGS: Organizing the mining environment.
+
+Imagine opening Azure Portal and seeing 150 resources.
+
+You find:
+- 30 virtual machines.
+- 12 storage accounts.
+- 8 virtual networks.
+- 20 monitoring resources.
+- Several Kubernetes-related resources.
+How do you know which site owns each resource? Which ones are production? Which department pays for them? What sensitivity of data do they handle?
+
+You use tags.
+
+A tag is a key-value pair attached to an Azure resource.
+
+For example:
+site = tarkwa
+environment = production
+cost-centre = CC-204
+data-class = confidential
+
+Tags are essentially labels that help you organize, filter, report on and manage resources.
+
+A. Our mining project's tagging standard.
+You specified four required tags. Let's establish a consistent standard.
+
+Mining Cloud Tagging Standard
+Proposed convention for Opoku Asare Group portfolio architecture
+1. site:
+Identifies the mining site or shared infrastructure owner.
+ahafo-south
+tarkwa
+obuasi
+iduarapriem
+shared
+
+2. environment:
+Identifies the deployment environment.
+production
+staging
+development
+testing
+
+3. cost-centre:
+Identifies the department or budget responsible for the resource.
+CC-204
+CC-310
+CC-450
+[Illustrative codes only.]
+
+4. data-class:
+Identifies the sensitivity classification of data handled by the resource.
+public
+internal
+confidential
+restricted
+[Proposed classifications, subject to the organization's approved information-classification policy.]
+
+B. Suppose we deploy these resources:
+Azure resource	                    site	          environment	    data-class
+ 
+Tarkwa telemetry VM	              tarkwa	          production	       internal
+Ahafo storage account	           ahafo-south	    production	       confidential
+Obuasi test VM	                    obuasi	          testing	          internal
+Shared monitoring workspace	     shared	          production	       internal
+
+
+Notice the shared value; some resources serve multiple mining sites. Forcing them into a single site category would create misleading information.
+
+C. Why tags matter:
+There are four major benefits.
+
+1. Cost management
+You can group Azure expenditure by site, department or environment.
+For example, finance could investigate how much the Tarkwa environment costs compared with Obuasi.
+
+2. Resource ownership
+When something breaks, you can identify the department responsible for the resource.
+
+3. Security and compliance
+The data-class tag can help identify resources that require additional security controls.
+For example, resources handling confidential telemetry might need stricter access, encryption and monitoring requirements.
+
+4. Automation
+Scripts and automation workflows can identify resources based on their tags.
+For instance, an automation process might identify development VMs that are eligible for scheduled shutdown.
+
+D. Important limitations of tags:
+- Tags are metadata, not security controls. Setting data-class=restricted does not automatically encrypt or protect the resource.
+- Tags do not automatically inherit from resource groups to their child resources. You can use Azure Policy to enforce or propagate tagging conventions.
+- Tags can be missing, incorrectly applied or inconsistent unless governance rules enforce the standard.
+For example, Production, production and prod could represent the same environment but cause messy reporting.
+Our standard should therefore use lowercase, consistent values.
+
+
+Mining Cloud Governance:
+
+Mining Cloud Governance Model
+Microsoft Entra ID
+
+1. Identities and groups:
+- HQ-Cloud-Admins
+- Site-Engineers
+- OT-Vendors
+- DevOps-Team
+
+RBAC role assignments
+
+2. Azure resource hierarchy
+Management Group → Subscription → Resource Groups → Resources
+- Site-Tarkwa-RG
+- Site-Ahafo-RG
+- Site-Obuasi-RG
+- Shared-Monitoring-RG
+
+
+Azure Policy
+Enforce allowed regions, required tags and approved configurations.
+
+
+Resource Locks
+Protect critical production resources from accidental modification or deletion.
+
+
+
+Tagging standard
+site · environment · cost-centre · data-class
+
+
+How the individual personas interact with this architecture:
+Persona	            Proposed access
+
+Site Engineer	      Reader on assigned site's resource group; precisely operational permissions where needed
+OT Vendor	         Time-limited, approved access to specifically required Azure resources
+HQ Admin	            Administrative access according to their assigned responsibilities
+DevOps Engineer	   Deployment and infrastructure management permissions within designated scopes
+
+
+
+DAY 4 - Thursday 10th December, 2026.
+
+Cost Management, Azure CLI, ARM & Bicep
+
+1. Azure Cost Management.
+
+Every resource has a cost.
+
+Some charge based on uptime, some on storage consumed, some on transactions, and others on data transferred.
+
+Azure Cost Management helps us understand, monitor and control that expenditure.
+
+The four critical concepts:
+a. Cost Analysis
+Shows what you're spending, where the money is going, and which resources or services are responsible.
+Clue: Where did our money go?
+
+b. Budgets
+Set spending thresholds for a subscription, resource group or other supported scope.
+Clue: How much are we willing to spend?
+
+c. Alerts
+Notify designated recipients when actual or forecasted costs reach configured thresholds.
+Clue: Tell us before things get expensive.
+
+d. Forecasting
+Estimates future expenditure based on available spending patterns.
+Clue: Where are we heading financially?
+
+Understanding budgets
+Assuming Opoku Asare Group allocates GHS-equivalent $500 per month to its development environment.
+
+We configure a monthly Azure budget of $500.
+
+Threshold	Action
+
+50%	      Notification
+75%	      Notification
+90%	      Escalation
+100%	      Final budget notification
+
+One critical distinction:
+An Azure budget is not automatically a spending limit.
+If the company reaches $500, Azure does not automatically shut down all resources.
+Budgets primarily provide monitoring and notification.
+
+Cost management in our mining environment
+Consider this scenario:
+
+Opolu Asare Group's site engineers complain that their development environment is becoming expensive.
+
+We investigate Cost Analysis and discover:
+
+Resource         	   Monthly cost
+
+Development VM	      $120
+Storage account	   $45
+Kubernetes cluster	$180
+Networking	         $35
+Other services	      $20
+Total	               $400
+
+The Kubernetes cluster is consuming 45% of the budget.
+We now have evidence to investigate whether its node configuration, uptime, workload or resource allocation needs optimisation.
+
+It is wise to approach grouping expenditure by:
+- Resource group.
+- Service name.
+- Resource.
+- Location.
+- Tag.
+
+
+Azure CLI and PowerShell:
+Azure gives us several ways to interact with its infrastructure:
+
+a. Azure Portal
+Graphical interface. Click, configure, inspect and manage.
+
+b. Azure CLI
+Command-line interface. Commands generally begin with az.
+
+c. Azure PowerShell
+PowerShell module containing Azure-specific cmdlets, generally beginning with verbs such as Get, New, Set and Remove.
+
+d. ARM / Bicep
+Define the infrastructure you want Azure to create and maintain.
+
+
+2.1 Azure CLI
+Azure CLI is a command-line tool for interacting with Azure.
+
+For example, instead of opening the Portal and manually creating a resource group, you can execute:
+
+</> Bash
+az group create \
+  --name rg-mining-dev \
+  --location southafricanorth
+
+Just like that, Azure creates the resource group.
+
+Some essential commands to know:
+1. Authentication
+</> Bash
+az login
+
+2. Check your account:
+</> Bash
+az account show
+
+3. List available subscriptions:
+</> Bash
+az account list --output table
+
+4. Select a subscription:
+</> Bash
+az account set --subscription "SUBSCRIPTION_ID"
+
+5. Resource groups
+i. List resource groups:
+</> Bash
+az group list --output table
+
+ii. Create one:
+</> Bash
+az group create \
+  --name rg-mining-dev \
+  --location southafricanorth
+
+iii. Inspect one:
+</> Bash
+az group show --name rg-mining-dev
+
+iv. Delete one:
+</> Bash
+az group delete \
+  --name rg-mining-dev \
+  --yes
+
+Destructive command; The final command deletes the resource group and its contained resources. Use cautiously.
+
+6. Tags
+i. Add tags:
+</> Bash
+az group update \
+  --name rg-mining-dev \
+  --set tags.environment=dev \
+        tags.site=ahafo \
+        tags.cost-centre=mining-operations
+
+
+ii. Inspect tags:
+</> Bash
+az group show \
+  --name rg-mining-dev \
+  --query tags
+
+
+Azure PowerShell:
+Azure CLI and Azure PowerShell accomplish many of the same tasks, but they use different command structures.
+
+For example:
+Task	            Azure CLI	          Azure PowerShell
+
+Login	            az login	             Connect-AzAccount
+List groups	      az group list	       Get-AzResourceGroup
+Create group	   az group create	    New-AzResourceGroup
+Inspect group	   az group show	       Get-AzResourceGroup
+Delete group	   az group delete	    Remove-AzResourceGroup
+
+PowerShell example:
+</> powershell
+Connect-AzAccount
+
+Get-AzResourceGroup
+
+New-AzResourceGroup `
+  -Name "rg-mining-dev" `
+  -Location "South Africa North"
+
+
+ARM and Bicep: Infrastructure as Code
+
+The manual infrastructure problem
+Assuming I was building Opoku Asare Group's development environment.
+
+I'd need:
+- One resource group.
+- Three virtual machines.
+- Two storage accounts.
+- A virtual network.
+- Several network security groups.
+- Resource tags.
+- Governance policies.
+
+Assuming I manually created everything through Azure Portal.
+A month later, the company wants an identical environment for testing.
+I'd repeat the entire process.
+Then another engineer joins the team and needs to recreate it.
+
+Problems start appearing:
+- Different configurations.
+- Missing tags.
+- Inconsistent naming.
+- Forgotten security settings.
+- Human error.
+- No reliable record of exactly what was deployed.
+
+This is configuration drift and infrastructure inconsistency waiting to happen.
+Infrastructure as Code (IaC) solves this by allowing us to describe infrastructure in files.
+Instead of manually clicking 20 times, we describe what we want and let Azure deploy it.
+
+What is ARM?
+ARM stands for Azure Resource Manager.
+ARM could be described as the management layer between you (the cloud engineer/architect) and Azure's resources.
+
+When you:
+- Create a virtual machine.
+- Assign a role.
+- Create a resource group.
+- Deploy a storage account.
+- Configure infrastructure.
+
+ARM coordinates those management operations.
+Your Azure Portal, Azure CLI, PowerShell and Bicep deployments all ultimately interact with Azure's management infrastructure.
+ARM templates allow you to define infrastructure using JSON.
+For example, an ARM template describes a resource, its configuration, dependencies and other properties.
+
+The problem?
+JSON ARM templates can become quite verbose.
+This problem is solved in Bicep.
+
+
+What is Bicep?
+Bicep is Microsoft's domain-specific language for deploying Azure infrastructure.
+It provides a much cleaner way to write Azure infrastructure definitions.
+
+Here's the relationship:
+You write Bicep (main.bicep)
+↓
+Bicep compiler
+Converts Bicep into ARM JSON
+↓
+ARM deployment engine
+Processes the deployment
+↓
+Azure infrastructure
+Your resources are deployed
+
+Bicep is not a replacement for ARM.
+It is a more convenient language for defining ARM deployments.
+Bicep is declarative.
+You describe the desired state, not every individual instruction required to achieve it.
+
+For example:
+</> bicep
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: 'miningstorage123'
+  location: 'southafricanorth'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  kind: 'StorageV2'
+}
+
+This basically says:
+"I want a storage account with these properties."
+
+You're not writing a sequence of instructions such as:
+1. Open Azure.
+2. Click Create.
+3. Select Storage.
+4. Choose redundancy.
+5. Enter the name.
+6. Deploy.
+
+Azure Resource Manager handles the deployment process.
+
+Imperative vs declarative:
+
+Imperative	                     Declarative
+Explain how to do something	   Describe what you want
+Step-by-step instructions	      Desired configuration
+Example: Bash script	            Example: Bicep
+Focus on execution	            Focus on desired state
+
+
+3.5 Why Bicep matters in this project.
+Consider this scenario:
+Opoku Asare Group has three operational sites.
+Each site requires a similar cloud foundation.
+Instead of creating each environment manually, engineers can write reusable Bicep modules.
+
+azure-k8s-solo-leveling/
+│
+├── infrastructure/
+│   ├── main.bicep
+│   ├── modules/
+│   │   ├── networking.bicep
+│   │   ├── monitoring.bicep
+│   │   └── storage.bicep
+│   │
+│   └── parameters/
+│       ├── dev.bicepparam
+│       └── prod.bicepparam
+│
+├── documentation/
+│
+└── README.md
+
+One infrastructure design.
+Different deployment parameters.
+Consistent architecture.
+
+
+
+DAY 5 - Friday 11th December, 2026.
+
+AZURE GOVERNANCE, POLICY AS CODE & COMPLIANCE
+
+First principles: what are we governing?
+Let's return to Opoku Asare Group.
+
+It is established that the company now has Azure infrastructure supporting:
+- Headquarters in Cantonments.
+- Mining operations in Tarkwa.
+- Mining operations in Ahafo South.
+- Underground operations in Obuasi.
+
+Different teams create and manage cloud resources. Developers deploy applications, engineers manage infrastructure, security teams monitor compliance, and finance wants to understand expenditure.
+
+Here's the problem:
+Without governance, every team can start making its own decisions.
+
+One developer deploys in an inappropriate region. Another creates an untagged storage account. Someone exposes a service publicly. A third creates expensive resources without approval.
+
+Eventually, the cloud environment becomes inconsistent.
+
+Governance solves this by establishing organizational rules and mechanisms to enforce them.
+The governance ecosystem
+Let's connect what we learned on Days 2 – 4.
+
+How Azure governance fits together
+Microsoft Entra ID - Who are you? 
+
+Azure RBAC - What are you allowed to do?
+
+Azure Policy - Does the resource comply with organizational rules?
+
+Resource Locks - Can someone accidentally delete or modify protected resources?
+
+Tags and Cost Management - Who owns the resource, what is it for, and what does it cost?
+
+
+Think of the distinction:
+
+Component	         Question it answers
+
+Entra ID	            Who is this identity?
+RBAC	               What actions can it perform?
+Policy	            What conditions must resources satisfy?
+Locks	               What operations should be protected against?
+Tags	               How do we classify and identify resources?
+Cost Management	   How much are we spending?
+
+
+Azure Policy: the rule engine
+Azure Policy is a service that evaluates resources against organizational requirements.
+
+A policy definition has two central components:
+1. if: the condition being evaluated.
+2. then: the action Azure takes when the condition is satisfied.
+For example:
+If a resource is missing its required environment tag, audit it.
+
+Conceptually:
+IF - Does the resource have the required environment tag?
+
+YES - Resource passes this policy check.
+NO - Resource is reported non-compliant under Audit.
+
+
+The effects you need to understand
+
+Effect	               What happens
+
+Audit	                  Records non-compliance without blocking the operation.
+Deny	                  Blocks a non-compliant resource operation.
+Modify	               Modifies resource properties or tags when applicable.
+Append	               Adds specified properties to resource requests.
+DeployIfNotExists	      Deploys related resources when conditions aren't met, with the necessary permissions.
+AuditIfNotExists	      Audits whether a related resource or configuration exists.
+Disabled	               Disables the policy's evaluation effect.
+
+For our initial implementation, we're choosing Audit.
+
+Why?
+
+Assuming suddenly introducing a Deny policy into an organization with 500 existing workloads. Applications might stop deploying because some resources don't satisfy a new requirement.
+
+That's not a good governance rollout.
+
+A sensible engineering sequence is:
+1. Define the rule.
+2. Validate the rule.
+3. Audit existing resources.
+4. Examine compliance results.
+5. Fix exceptions and non-compliant resources.
+6. Introduce enforcement when ready.
+Microsoft recommends testing policy definitions and evaluating their impact before enabling enforcement. 
+Microsoft Learn+1
+
+Policy definition versus policy assignment
+This distinction is extremely important.
+- Definition: The rule itself.
+- Assignment: Where the rule applies and which parameters it uses.
+Example:
+
+You write a policy definition requiring a particular tag.
+
+You can assign that same definition to different scopes:
+- Subscription A: require environment.
+- Subscription B: require site.
+- A resource group: require cost-centre.
+The definition is reusable. The assignment determines its application.
+
+Policy assignments can inherit their applicability through Azure's scope hierarchy.
+
+
+
+DAY 6 - Saturday 13th December, 2026.
