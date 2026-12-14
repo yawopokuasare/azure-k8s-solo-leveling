@@ -701,7 +701,6 @@ Identifies the mining site or shared infrastructure owner.
 ahafo-south
 tarkwa
 obuasi
-iduarapriem
 shared
 
 2. environment:
@@ -856,7 +855,7 @@ Budgets primarily provide monitoring and notification.
 Cost management in our mining environment
 Consider this scenario:
 
-Opolu Asare Group's site engineers complain that their development environment is becoming expensive.
+Opoku Asare Group's site engineers complain that their development environment is becoming expensive.
 
 We investigate Cost Analysis and discover:
 
@@ -1216,15 +1215,13 @@ A sensible engineering sequence is:
 4. Examine compliance results.
 5. Fix exceptions and non-compliant resources.
 6. Introduce enforcement when ready.
-Microsoft recommends testing policy definitions and evaluating their impact before enabling enforcement. 
-Microsoft Learn+1
+
 
 Policy definition versus policy assignment
-This distinction is extremely important.
 - Definition: The rule itself.
 - Assignment: Where the rule applies and which parameters it uses.
-Example:
 
+Example:
 You write a policy definition requiring a particular tag.
 
 You can assign that same definition to different scopes:
@@ -1237,4 +1234,286 @@ Policy assignments can inherit their applicability through Azure's scope hierarc
 
 
 
-DAY 6 - Saturday 13th December, 2026.
+DAY 6 - Saturday 12th December, 2026.
+
+AZURE STORAGE ACCOUNTS.
+
+Azure Storage is an ecosystem of storage services.
+
+The Storage Account: the foundation
+
+A Storage Account is the top-level Azure resource that provides a namespace for your storage services.
+
+It gives you a place to manage:
+- Data storage.
+- Network access.
+- Security and authentication.
+- Replication.
+- Performance and pricing.
+- Data protection.
+
+It looks like this;
+Azure Subscription - Contains and governs Azure resources
+
+v
+
+Storage Account:
+
+1. Blob Storage - Objects and files
+2. Azure Files - File shares
+3. Queue Storage - Messages
+4. Table Storage - NoSQL data 
+
+Suppose the Obuasi mine has a storage account called "minetelemetryprod".
+
+It might hold:
+- Data	Storage service
+- Excavator sensor readings	Blob
+- Shared engineering documents	Files
+- Alerts awaiting processing	Queue
+- Simple equipment metadata	Table
+
+It is wise also to use separate storage accounts to isolate environments, security boundaries, performance requirements or costs.
+
+Storage account naming rules
+Azure storage account names have some strict requirements:
+- 3–24 characters.
+- Lowercase letters and numbers only.
+- Globally unique across Azure.
+- No hyphens or special characters.
+
+For example:
+minetelemetryprod01
+Valid.
+
+Mine-Telemetry-Prod
+Invalid.
+
+The four storage services:
+
+A. Blob Storage
+Blob stands for Binary Large Object.
+It is designed to store large amounts of unstructured data.
+
+Examples:
+- Images.
+- Videos.
+- CSV files.
+- Application logs.
+- Backups.
+- Sensor data.
+- Historical datasets.
+It can be likened to a massive warehouse for digital objects.
+
+Its structure:
+Storage Account
+- Container: equipment-data
+ - excavator-001.csv
+ - excavator-002.csv
+ - equipment-video.mp4
+
+
+The hierarchy is:
+Storage Account → Container → Blob
+
+Technical detail: traditional Blob Storage uses a flat namespace. Folder-like paths are often just part of the blob name. Hierarchical namespace, enabled for Azure Data Lake Storage Gen2, provides actual directory semantics.
+
+
+B. Azure Files
+Azure Files provides managed file shares in the cloud.
+
+Assuming five engineers need access to the same maintenance documentation.
+Instead of emailing files back and forth, they can access a shared file system.
+
+It supports:
+- SMB file shares.
+- NFS file shares in supported configurations.
+- Shared access from multiple machines.
+- Hybrid environments through Azure File Sync.
+
+Example: Engineering teams access shared maintenance documents and operational reports.
+
+
+C. Queue Storage
+Queue Storage holds messages that applications can process asynchronously.
+This is particularly important for distributed systems.
+
+Assume an excavator monitoring system detects abnormal engine temperature.
+1. The monitoring application generates an alert.
+2. It places a message in a queue.
+3. A background processing service retrieves the message.
+4. The service processes it and triggers the appropriate workflow.
+
+Why use a queue?
+Because the monitoring application doesn't need to wait for every downstream service to finish working.
+
+This helps decouple systems and absorb temporary processing spikes.
+
+D. Table Storage
+Azure Table Storage is a NoSQL key-value store.
+It stores structured, non-relational data in entities.
+
+For example:
+PartitionKey	     RowKey	           Equipment	           Status
+
+Site-A	           EQ001	           Excavator	           Active
+Site-A	           EQ002	           Bulldozer	           Maintenance
+Site-B	           EQ003	           Drill	               Active
+
+Two concepts matter:
+- PartitionKey: Groups related entities and helps distribute data.
+- RowKey: Uniquely identifies an entity within its partition.
+Unlike a traditional relational database, Table Storage doesn't require a fixed relational schema.
+
+
+Storage redundancy: what happens when things break?
+Redundancy means maintaining additional copies of data to protect against infrastructure failures.
+Azure provides several options.
+
+The four major redundancy configurations
+1. LRS: Locally Redundant Storage
+Lowest-cost redundancy option.
+- Maintains three synchronous copies of data within a single physical datacenter.
+- Protects against certain hardware failures.
+- Does not protect against loss of the entire datacenter.
+Mining application: Non-critical temporary datasets where the company accepts the risk of losing the local datacenter.
+
+2. ZRS: Zone-Redundant Storage
+- Replicates data synchronously across three availability zones in the primary region.
+- Protects against a failure affecting an individual availability zone.
+- Does not provide geographic disaster recovery.
+Mining application: Operational data requiring resilience against a datacenter or zone failure.
+
+3. GRS: Geo-Redundant Storage
+- Maintains three copies in the primary region.
+- Asynchronously replicates data to a secondary region.
+- Maintains three copies in that secondary region.
+Mining application: Protecting important historical production records against regional disasters.
+
+4. GZRS: Geo-Zone-Redundant Storage
+- Uses zone redundancy in the primary region.
+- Asynchronously replicates data to a secondary region.
+- Maintains three copies in the secondary region.
+Mining application: Important operational datasets requiring both availability-zone resilience and regional disaster recovery.
+
+There are also two read-access variants:
+- RA-GRS: Read access to the secondary region.
+- RA-GZRS: Read access to the secondary region.
+
+Without the read-access option, the secondary copy is not ordinarily available for direct application reads during normal operation.
+
+Comparing them;
+
+Configuration	    Local hardware failure	   Zone failure	                       Regional failure
+
+LRS	              Yes	                       No	                                 No
+ZRS	              Yes	                       Yes	                               No
+GRS	              Yes	                       No guaranteed zone protection	     Yes
+GZRS	            Yes	                       Yes	                               Yes
+
+These are simplified protection characteristics, not guarantees against every possible failure.
+
+Important distinction: Replication is not the same as backup.
+If an application accidentally deletes important data, replication may faithfully replicate that deletion too.
+
+
+Access tiers: how much should storing data cost?
+
+Each Opoku Asare Group mine sites has:
+- Equipment telemetry generated every second.
+- Maintenance reports accessed weekly.
+- Production records accessed occasionally.
+- Historical datasets that haven't been touched in three years.
+
+All this data cost the same to store?
+
+Azure Blob Storage offers access tiers that let you optimize storage costs based on access patterns.
+
+Frequent Access Section:
+1. Hot
+Highest storage cost.
+Generally lowest access cost.
+Data accessed frequently, such as active operational telemetry and application assets.
+
+2. Cool
+Lower storage cost.
+Higher access costs than Hot.
+Infrequently accessed data that needs to remain immediately available. Minimum recommended storage duration: 30 days.
+
+3. Cold
+Even lower storage cost
+Higher access costs than Cool.
+Rarely accessed data that still needs online availability. Minimum recommended storage duration: 90 days.
+
+
+
+Long-term Retention Section:
+
+1. Archive 
+Lowest storage cost.
+Highest retrieval cost and latency.
+Long-term historical records. Data must be rehydrated before it can be read normally. Minimum recommended storage duration: 180 days.
+
+Key: Archive is offline storage, to access it you need to bring it online first. This can take hours.
+
+Mining example:
+
+Dataset	                                    Suitable tier
+
+Current equipment telemetry	                Hot
+Recently completed maintenance reports	    Cool
+Older production records	                  Cold
+Long-term historical compliance records	    Archive
+
+
+Data protection: replication is not backup
+Explained further:
+
+Concept	                    What it protects against
+
+Replication	                Infrastructure and location failures
+Backup	                    Accidental deletion, corruption and recovery needs
+Soft delete	                Recovery of recently deleted data within its retention period
+
+Azure Blob Storage supports several protection capabilities:
+- Blob soft delete.
+- Container soft delete.
+- Blob versioning.
+- Blob snapshots.
+- Point-in-time restore, subject to configuration and supported account capabilities.
+- Lifecycle management.
+
+Why does this matter?
+Suppose an engineer accidentally overwrites an important equipment calibration file.
+With versioning enabled, previous versions can be retained and potentially restored.
+Suppose somebody deletes a blob.
+With soft delete enabled, it can be recovered within the configured retention period.
+Suppose historical data is no longer frequently accessed.
+Lifecycle management can automatically move eligible data between access tiers or delete it according to defined rules.
+
+These are buttresses against human errors and rare hardware failures.
+
+
+Storage security: who gets access?
+A storage account can contain highly sensitive operational information.
+This needs selective and intentional access to certain users and roles.
+Azure provides multiple access-control mechanisms.
+
+Mechanism	                     Purpose
+
+Microsoft Entra ID	           Identity-based authentication
+Azure RBAC	                   Controls what identities can do
+Managed identities	           Allows Azure workloads to authenticate without storing credentials
+SAS tokens	                   Grants limited, delegated access
+Storage account keys	         Provides broad shared-key access
+Network rules	                 Restricts which networks can access storage
+Private endpoints	             Provides private connectivity through an Azure virtual network
+
+For example:
+- A monitoring application gets a managed identity.
+- That identity receives only the necessary Blob Storage data permissions.
+- An engineer gets access to relevant storage resources through RBAC.
+- An external vendor receives narrowly scoped temporary access if required.
+
+Security principle: least privilege.
+You don't give someone full storage account access when they only need to read a particular dataset.
