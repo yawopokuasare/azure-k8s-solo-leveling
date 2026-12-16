@@ -797,11 +797,11 @@ site · environment · cost-centre · data-class
 
 
 How the individual personas interact with this architecture:
-Persona	            Proposed access
+Persona	           Proposed access
 
-Site Engineer	      Reader on assigned site's resource group; precisely operational permissions where needed
+Site Engineer	     Reader on assigned site's resource group; precisely operational permissions where needed
 OT Vendor	         Time-limited, approved access to specifically required Azure resources
-HQ Admin	            Administrative access according to their assigned responsibilities
+HQ Admin	         Administrative access according to their assigned responsibilities
 DevOps Engineer	   Deployment and infrastructure management permissions within designated scopes
 
 
@@ -845,7 +845,7 @@ Threshold	Action
 50%	      Notification
 75%	      Notification
 90%	      Escalation
-100%	      Final budget notification
+100%	    Final budget notification
 
 One critical distinction:
 An Azure budget is not automatically a spending limit.
@@ -859,14 +859,14 @@ Opoku Asare Group's site engineers complain that their development environment i
 
 We investigate Cost Analysis and discover:
 
-Resource         	   Monthly cost
+Resource         	    Monthly cost
 
 Development VM	      $120
-Storage account	   $45
-Kubernetes cluster	$180
-Networking	         $35
+Storage account	      $45
+Kubernetes cluster	  $180
+Networking	          $35
 Other services	      $20
-Total	               $400
+Total	                $400
 
 The Kubernetes cluster is consuming 45% of the budget.
 We now have evidence to investigate whether its node configuration, uptime, workload or resource allocation needs optimisation.
@@ -1162,14 +1162,14 @@ Tags and Cost Management - Who owns the resource, what is it for, and what does 
 
 Think of the distinction:
 
-Component	         Question it answers
+Component	           Question it answers
 
-Entra ID	            Who is this identity?
+Entra ID	           Who is this identity?
 RBAC	               What actions can it perform?
-Policy	            What conditions must resources satisfy?
+Policy	             What conditions must resources satisfy?
 Locks	               What operations should be protected against?
 Tags	               How do we classify and identify resources?
-Cost Management	   How much are we spending?
+Cost Management	     How much are we spending?
 
 
 Azure Policy: the rule engine
@@ -1255,7 +1255,7 @@ It gives you a place to manage:
 It looks like this;
 Azure Subscription - Contains and governs Azure resources
 
-v
+↓
 
 Storage Account:
 
@@ -1517,3 +1517,159 @@ For example:
 
 Security principle: least privilege.
 You don't give someone full storage account access when they only need to read a particular dataset.
+
+
+
+DAY 7 - Sunday 13th December, 2026
+
+AZURE STORAGE SECURITY
+
+
+It is given that Opoku Asare Group is a mining operator with three sites and a headquarters.
+Each site generates:
+- Equipment vibration readings.
+- Temperature and pressure readings.
+- Maintenance reports.
+- Operational logs.
+- Potentially sensitive engineering documents.
+The focus of this topic is to protect the data from the wrong networks, devices and people accessing it.
+It is also concerned about how data can be made available to the right systems without making it available to everybody.
+
+1. Blob Storage vs Azure Files
+
+Blob Storage
+Object storage. Excellent for large quantities of unstructured data.
+
+Azure Files
+Managed file shares accessible through standard file-sharing protocols.
+
+They can be differentiated in this way:
+- Blob Storage is a warehouse for objects.
+- Azure Files is a shared office filing cabinet.
+
+Mining example	                               Appropriate service
+
+Historical sensor readings	                   Blob Storage
+Equipment images	                             Blob Storage
+Archived operational logs	                     Blob Storage
+Shared engineering documents	                 Azure Files
+Shared application configuration files	       Azure Files
+
+One important distinction: Blob Storage is not automatically a replacement for a traditional file server. Azure Files supports file-share semantics, while Blob Storage is object storage.
+
+2. Shared Access Signatures (SAS)
+
+Scenario:
+An OT vendor needs to upload a diagnostic file to Opoku Asare Group's storage account.
+
+It would be inappropriate to:
+- Give the vendor the storage account key.
+- Create a permanent account for the vendor.
+- Give them unrestricted access to company data.
+Instead, a Shared Access Signature (SAS) is issued to them.
+
+A SAS is a token that grants limited access to a resource for a specified period.
+It can be attributed to a temporary pass that is time-bound.
+
+The company now controls:
+1. Resource: Which blob, container or supported storage resource?
+2. Permissions: Read, write, delete, list?
+3. Duration: When does access expire?
+4. Protocol: Require HTTPS.
+
+For example;
+OT vendor access policy:
+- Resource - Diagnostic upload container.
+- Permissions - Write only.
+- Expiry - 2 hours.
+- Protocol - HTTPS only.
+Notice that the Principle of Least Privilege is applied.
+
+There are three SAS types:
+
+Type	                          Signing mechanism
+
+User delegation SAS	            Microsoft Entra credentials
+Service SAS	                    Storage account key
+Account SAS	                    Storage account key
+
+
+3. Storage firewall and network security
+This is where the endpoints of the storage accounts are protected from attacks over and from the internet.
+
+Azure Storage network controls help determine which networks can reach the storage endpoint.
+
+Three concepts matter:
+1. Storage Firewall
+Restricts network access using permitted IP addresses, virtual networks and other supported rules.
+
+2. Private Endpoint
+Gives an Azure service a private IP address in your virtual network to access the storage service through Private Link.
+
+3. Public Network Access
+Controls whether the storage account's public endpoint can be reached at all.
+
+Scenario;
+Suppose:
+- HQ applications need historical sensor data.
+- Remote Site A uploads telemetry.
+- An external OT vendor occasionally uploads diagnostics.
+- The public internet should not have unrestricted access.
+This design therefore should use private connectivity where practical, narrowly scoped access permissions and temporary vendor access.
+
+
+4. Encryption
+Two terms are essential:
+Type	                        What it protects
+
+Encryption at rest	          Stored data
+Encryption in transit	        Data travelling between systems
+
+- Encryption at rest
+Data stored in Azure Storage is encrypted at rest by default using Microsoft-managed encryption keys. Customer-managed keys are an additional control for organisations requiring greater key-management control.
+
+- Encryption in transit
+Use HTTPS/TLS to protect data moving between clients and storage services.
+
+For the Opoku Asare Group:
+- Sensor telemetry should be transmitted over secure channels.
+- Engineering reports should be encrypted while stored.
+- Credentials and keys should never be hardcoded into application source code.
+
+
+5. AzCopy
+
+AzCopy is Microsoft's command-line utility for transferring data to, from and between Azure Storage accounts.
+
+Typical operations include:
+- Uploading files.
+- Downloading files.
+- Copying between storage locations.
+- Synchronising directories.
+
+Example:
+</> Bash
+
+azcopy copy \
+  "./sensor-logs/*" \
+  "https://storageaccount.blob.core.windows.net/telemetry?<SAS_TOKEN>" \
+  --recursive=true
+
+This illustrates uploading local sensor logs to a Blob container.
+Notice the SAS token in the URL. Anyone obtaining that URL may gain the delegated access it provides.
+
+Security Checklist
+For Opoku Asare Group, the following baseline is established:
+
+Control	                              Desired configuration
+
+Anonymous blob access	                Disabled
+Public network access	                Disabled where private connectivity is viable
+Storage firewall	                    Default deny, explicit exceptions
+Authorization	                        Entra ID and RBAC
+Shared keys	                          Disabled where compatible
+SAS	                                  Short-lived, least privilege
+Encryption at rest	                  Enabled
+Secure transfer	                      HTTPS required
+Secrets	                              Never stored in source code
+Monitoring	                          Access and authorization failures monitored
